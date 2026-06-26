@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IML Playoff Simulator — SKY Edition</title>
+<!-- Tailwind CSS & Google Fonts -->
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Barlow', 'sans-serif'],
+          condensed: ['Barlow Condensed', 'sans-serif'],
+        },
+      }
+    }
+  }
+</script>
+
+<style>
+:root {
+  --red: #D92B2B;
+  --red2: #FF4444;
+  --rd: #A51C1C;
+  --bg: #F5F4F1;
+  --s1: #FFFFFF;
+  --s2: #F0EFEC;
+  --s3: #E6E5E1;
+  --s4: #DDDCDA;
+  --bd: rgba(0, 0, 0, 0.08);
+  --bd2: rgba(0, 0, 0, 0.14);
+  --tx: #111110;
+  --muted: #78776F;
+  --green: #1A7A48;
+  --gdim: rgba(26, 122, 72, 0.08);
+  --blue: #1558A0;
+  --bdim: rgba(21, 88, 160, 0.08);
+  --yellow: #A06800;
+  --ydim: rgba(160, 104, 0, 0.08);
+  --orange: #B84800;
+  --odim: rgba(184, 72, 0, 0.08);
+  --gold: #9A7200;
+}
+
+body {
+  background: var(--bg);
+  color: var(--tx);
+  overflow-x: hidden;
+}
+
+/* Top accent stripe */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--rd), var(--red), var(--red2), var(--red));
+  z-index: 9999;
+  pointer-events: none;
+}
+
+/* Hide scrollbars for chrome/safari */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Admin success animation */
+@keyframes particlePop {
+  0%   { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+}
+@keyframes adminBadgePop {
+  0%   { transform: scale(0.5) translateY(30px); opacity: 0; }
+  60%  { transform: scale(1.12) translateY(-6px); opacity: 1; }
+  80%  { transform: scale(0.96) translateY(2px); }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes adminFadeOut {
+  0%   { opacity: 1; transform: scale(1); }
+  80%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.8); }
+}
+#adminSuccessOverlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.admin-badge-anim {
+  animation: adminBadgePop 0.55s cubic-bezier(.22,.68,0,1.4) forwards,
+             adminFadeOut 1.8s ease 1s forwards;
+  background: linear-gradient(135deg, #D92B2B 0%, #FF6B6B 100%);
+  color: white;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 900;
+  font-size: 1.4rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 1.2rem 2.4rem;
+  border-radius: 1rem;
+  box-shadow: 0 8px 40px rgba(217,43,43,0.45), 0 2px 8px rgba(0,0,0,0.15);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.particle {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  animation: particlePop 0.9s ease-out forwards;
+}
+
+/* Custom layout zone divider borders */
+.zd-ub td { border-top: 2px solid rgba(26, 122, 72, 0.3) !important; }
+.zd-lb td { border-top: 2px solid rgba(21, 88, 160, 0.25) !important; }
+.zd-el td { border-top: 2px solid rgba(217, 43, 43, 0.25) !important; }
+</style>
+
+<style>
+.hero-top1{margin-bottom:20px;padding:20px;border-radius:20px;
+background:linear-gradient(135deg,#6d28d9,#2563eb);
+color:white;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.export-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.export-btn{padding:10px 14px;border-radius:10px;border:none;cursor:pointer}
+</style>
+
+
+<style id="v2-features">
+.dark-mode{filter:invert(0.92) hue-rotate(180deg);}
+.dark-toggle{position:fixed;bottom:80px;right:20px;z-index:999;padding:10px;border-radius:50%}
+.rank-up{color:#22c55e}.rank-down{color:#ef4444}.rank-same{color:#a3a3a3}
+</style>
+</head>
+<body class="font-sans antialiased text-sm">
+
+<!-- NAV BAR -->
+<nav class="sticky top-0 z-50 bg-[var(--s1)] border-b border-[var(--bd)] shadow-sm backdrop-blur-md bg-opacity-95">
+  <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-6">
+      <div class="font-condensed font-black text-2xl tracking-wider text-[var(--tx)]">IML <span class="text-[var(--red)]">S1</span></div>
+      <!-- Tab Buttons for Desktop -->
+      <div class="hidden md:flex items-center h-16 overflow-x-auto no-scrollbar">
+        <button onclick="showPage('standings')" class="nav-tab active px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-standings">Klasemen</button>
+        <button onclick="showPage('schedule')" class="nav-tab px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-schedule">Jadwal</button>
+        <button onclick="showPage('h2h')" class="nav-tab px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-h2h">Head-to-Head</button>
+        <button onclick="showPage('history')" class="nav-tab px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-history">History</button>
+        <button onclick="showPage('mvp')" class="nav-tab px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-mvp">MVP</button>
+        <button onclick="showPage('playoff')" class="nav-tab px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-playoff">Playoff</button>
+        <button onclick="showPage('magic')" class="nav-tab px-3 h-full font-condensed font-bold text-[13px] tracking-widest text-[var(--muted)] border-b-2 border-transparent hover:text-[var(--tx)] transition-all uppercase" id="tab-magic">Magic Number</button>
+      </div>
+    </div>
+
+    <!-- Right Side Actions (Role Selector & Reset) -->
+    <div class="flex items-center gap-3">
+      <!-- Admin Mode Badge Toggle -->
+      <button id="roleBtn" onclick="toggleRoleAction()" class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--bd2)] font-condensed font-bold text-xs tracking-wider uppercase transition-all bg-[var(--s2)] text-[var(--muted)] hover:border-[var(--blue)] hover:text-white">
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-500" id="roleDot"></span>
+        <span id="roleText">Viewer Mode</span>
+      </button>
+
+      <!-- Reset button (Visible only to Admins) -->
+      <button id="adminResetBtn" class="hidden px-3 py-1.5 rounded-md border border-red-900/40 text-red-500 font-condensed font-bold text-xs tracking-wider uppercase transition-all bg-red-950/20 hover:bg-[var(--red)] hover:text-white" onclick="openReset()">
+        ↺ Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Tab Buttons Bar -->
+  <div class="md:hidden flex items-center gap-1 overflow-x-auto no-scrollbar border-t border-[var(--bd)] px-2 py-1 bg-[var(--s2)]">
+    <button onclick="showPage('standings')" class="nav-tab-m active px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-standings">Klasemen</button>
+    <button onclick="showPage('schedule')" class="nav-tab-m px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-schedule">Jadwal</button>
+    <button onclick="showPage('h2h')" class="nav-tab-m px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-h2h">H2H</button>
+    <button onclick="showPage('history')" class="nav-tab-m px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-history">History</button>
+    <button onclick="showPage('mvp')" class="nav-tab-m px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-mvp">MVP</button>
+    <button onclick="showPage('playoff')" class="nav-tab-m px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-playoff">Playoff</button>
+    <button onclick="showPage('magic')" class="nav-tab-m px-3 py-1.5 rounded-full font-condensed font-bold text-xs tracking-wide text-[var(--muted)] transition-all uppercase whitespace-nowrap" id="tab-m-magic">Magic</button>
+  </div>
+</nav>
+
+<!-- GLOBAL ADMIN BANNER -->
+<div id="adminBanner" class="hidden bg-blue-50 border-b border-blue-200 text-blue-700 py-2.5 px-4 text-center text-xs font-semibold tracking-wide">
+  ⚡ <span class="uppercase font-bold mr-1">Mode Admin Aktif</span> — Anda memiliki akses penuh untuk melakukan entri skor, undo, & mengedit MVP.
+</div>
+
+<main class="max-w-7xl mx-auto px-4 py-6 mb-24">
+
+  <!-- STANDINGS PAGE -->
+  <div class="page block" id="page-standings">
+<div class="hero-top1" id="heroTop1">
+<h2>🏆 Juara Sementara</h2>
+<div id="heroTop1Content">Loading...</div>
+</div>
+<div class="export-bar">
+<button class="export-btn" onclick="window.print()">Export PDF</button>
+<button class="export-btn" onclick="alert('Tambahkan html2canvas untuk export PNG penuh')">Export PNG</button>
+</div>
+
+    <!-- STATS CARDS -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="statsCards"></div>
+
+    <!-- HEADER TITLE -->
+    <div class="flex items-center gap-4 mb-5">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Klasemen</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+      <span class="text-xs text-[var(--muted)] font-condensed tracking-wider uppercase">Regular Season — 9 Minggu</span>
+    </div>
+
+    <!-- ZONE LEGEND -->
+    <div class="flex flex-wrap gap-x-5 gap-y-2 mb-4 p-3 bg-[var(--s1)] border border-[var(--bd)] rounded-xl text-xs font-medium text-[var(--muted)]">
+      <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded bg-[var(--green)]"></span> <span class="text-[var(--green)] font-semibold">Upper Bracket</span> Rank 1–2</div>
+      <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded bg-[var(--blue)]"></span> <span class="text-[var(--blue)] font-semibold">Playoff</span> Rank 3–6</div>
+      <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded bg-[var(--red2)]"></span> <span class="text-[var(--red2)] font-semibold">Eliminated</span> Rank 7–9</div>
+      <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded bg-[var(--green)] opacity-50"></span> <span class="text-[var(--muted)] font-semibold">Badge ✓/✗</span> muncul saat sudah pasti</div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-2xl">
+      <div class="h-[3px] bg-gradient-to-r from-[var(--red)] to-transparent"></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[var(--s2)] border-b border-[var(--bd2)] text-[11px] font-condensed font-bold tracking-wider text-[var(--muted)] uppercase">
+              <th class="p-3.5 text-center">POS</th>
+              <th class="p-3.5 text-center">±</th>
+              <th class="p-3.5 text-left">TEAM</th>
+              <th class="p-3.5 text-center">MATCH<br>POINT</th>
+              <th class="p-3.5 text-center">MATCH<br>W-L</th>
+              <th class="p-3.5 text-center">NET<br>GAME WIN</th>
+              <th class="p-3.5 text-center">GAME<br>W-L</th>
+              <th class="p-3.5 text-center hidden md:table-cell">Streak</th>
+              <th class="p-3.5 text-center">Form (Last 5)</th>
+              <th class="p-3.5 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="standingsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE PAGE -->
+  <div class="page hidden" id="page-schedule">
+    <div class="flex items-center gap-4 mb-6">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Jadwal Pertandingan</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+    </div>
+
+    <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-6" id="weekTabs"></div>
+
+    <div class="flex justify-between items-center mb-6 px-1">
+      <div class="font-condensed text-sm text-[var(--muted)] tracking-wider uppercase font-semibold" id="wInfo"></div>
+      <div class="font-condensed text-sm text-[var(--muted)]" id="wProg"></div>
+    </div>
+
+    <div id="scheduleBody"></div>
+  </div>
+
+  <!-- H2H PAGE -->
+  <div class="page hidden" id="page-h2h">
+    <div class="flex items-center gap-4 mb-6">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Head-to-Head Comparison</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+    </div>
+
+    <div class="flex items-center gap-4 mb-6 flex-wrap bg-[var(--s1)] p-4 rounded-xl border border-[var(--bd)]">
+      <select class="bg-[var(--s2)] border border-[var(--bd)] text-[var(--tx)] font-condensed font-bold text-sm px-4 py-2.5 rounded-lg focus:border-[var(--red)] outline-none cursor-pointer" id="h2hA" onchange="renderH2H()"></select>
+      <span class="font-condensed font-black text-lg text-[var(--muted)]">VS</span>
+      <select class="bg-[var(--s2)] border border-[var(--bd)] text-[var(--tx)] font-condensed font-bold text-sm px-4 py-2.5 rounded-lg focus:border-[var(--red)] outline-none cursor-pointer" id="h2hB" onchange="renderH2H()"></select>
+    </div>
+
+    <div id="h2hResult"></div>
+  </div>
+
+  <!-- HISTORY PAGE -->
+  <div class="page hidden" id="page-history">
+    <div class="flex items-center gap-4 mb-6">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Match History</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+    </div>
+
+    <div class="flex gap-3 flex-wrap mb-6">
+      <select class="bg-[var(--s2)] border border-[var(--bd)] text-[var(--tx)] font-condensed font-bold text-sm px-4 py-2 rounded-lg outline-none cursor-pointer" id="histTeam" onchange="renderHistory()">
+        <option value="">Semua Tim</option>
+      </select>
+      <select class="bg-[var(--s2)] border border-[var(--bd)] text-[var(--tx)] font-condensed font-bold text-sm px-4 py-2 rounded-lg outline-none cursor-pointer" id="histWeek" onchange="renderHistory()">
+        <option value="">Semua Week</option>
+        <option value="1">Week 1</option>
+        <option value="2">Week 2</option>
+        <option value="3">Week 3</option>
+        <option value="4">Week 4</option>
+        <option value="5">Week 5</option>
+        <option value="6">Week 6</option>
+        <option value="7">Week 7</option>
+        <option value="8">Week 8</option>
+        <option value="9">Week 9</option>
+      </select>
+    </div>
+
+    <div class="flex flex-col gap-2.5" id="historyList"></div>
+  </div>
+
+  <!-- MVP PAGE -->
+  <div class="page hidden" id="page-mvp">
+    <div class="flex items-center gap-4 mb-6">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">MVP Leaderboard</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-10" id="mvpGrid"></div>
+
+    <div class="flex items-center gap-4 mb-5">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Detail MVP per Match</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+    </div>
+    <div class="flex flex-col gap-2.5" id="mvpMatchList"></div>
+  </div>
+
+  <!-- PLAYOFF PAGE -->
+  <div class="page hidden" id="page-playoff">
+    <div class="flex items-center gap-4 mb-6">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Playoff Bracket</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+      <span class="text-xs text-[var(--muted)] font-condensed tracking-wider uppercase">Top 6 Regular Season</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" id="playoffCards"></div>
+
+    <!-- Bracket Column Flow -->
+    <div class="overflow-x-auto pb-4 no-scrollbar">
+      <div class="flex gap-4 min-w-[1050px]" id="bracketView"></div>
+    </div>
+  </div>
+
+  <!-- MAGIC NUMBER PAGE -->
+  <div class="page hidden" id="page-magic">
+    <div class="flex items-center gap-4 mb-6">
+      <span class="font-condensed font-black text-sm tracking-[0.2em] text-[var(--red)] uppercase">Magic Number</span>
+      <div class="flex-1 h-[1px] bg-[var(--bd)]"></div>
+      <span class="text-xs text-[var(--muted)] font-condensed tracking-wider uppercase">Sisa kemenangan aman untuk lolos playoff</span>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="mnGrid"></div>
+  </div>
+
+</main>
+
+<!-- FLOATING SCROLL TOP BUTTON -->
+<button id="stbtn" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="fixed bottom-6 right-6 w-12 h-12 bg-[var(--red)] hover:bg-red-700 shadow-xl border border-red-500/20 text-white rounded-full flex items-center justify-center font-bold text-xl transition-all scale-0 opacity-0 z-40 hover:scale-115">↑</button>
+
+<!-- MODAL: LOGIN ADMIN -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 transition-all opacity-0 pointer-events-none" id="loginOverlay">
+  <div class="bg-[var(--s1)] border border-[var(--bd2)] rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+    <h3 class="font-condensed font-black text-xl text-[var(--tx)] mb-2 uppercase tracking-wide">Login Admin</h3>
+    <p class="text-[var(--muted)] text-xs mb-4 leading-relaxed">Masukkan passcode untuk mengaktifkan akses edit skor & MVP.</p>
+    
+    <div class="mb-4">
+      <input type="password" id="passcodeInput" class="w-full bg-[var(--s3)] border border-[var(--bd)] text-[var(--tx)] rounded-lg py-2 px-3 focus:border-[var(--red)] outline-none text-center tracking-[0.3em] font-bold" placeholder="••••••••">
+      <div id="loginError" class="text-[var(--red2)] text-[11px] font-semibold mt-1.5 hidden text-center">Passcode Salah! Silakan coba lagi.</div>
+    </div>
+
+    <div class="flex gap-2 justify-end">
+      <button class="px-4 py-2 rounded-lg border border-[var(--bd)] text-[var(--muted)] font-condensed font-bold hover:bg-[var(--s2)] hover:text-[var(--tx)] text-xs uppercase" onclick="closeLogin()">Batal</button>
+      <button class="px-5 py-2 rounded-lg bg-[var(--red)] text-white font-condensed font-black hover:bg-[var(--rd)] text-xs uppercase" onclick="submitLogin()">Masuk</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: RESET CONFIRMATION -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 transition-all opacity-0 pointer-events-none" id="resetOverlay">
+  <div class="bg-[var(--s1)] border border-[var(--bd2)] rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+    <h3 class="font-condensed font-black text-xl text-[var(--red)] mb-2 uppercase tracking-wide">Reset Season?</h3>
+    <p class="text-[var(--muted)] text-xs mb-5 leading-relaxed">Tindakan ini tidak dapat dibatalkan. Semua skor hasil pertandingan, entri MVP, dan histori klasemen akan dihapus permanen.</p>
+    <div class="flex gap-2 justify-end">
+      <button class="px-4 py-2 rounded-lg border border-[var(--bd)] text-[var(--muted)] font-condensed font-bold hover:bg-[var(--s2)] hover:text-[var(--tx)] text-xs uppercase" onclick="closeReset()">Batal</button>
+      <button class="px-5 py-2 rounded-lg bg-[var(--red)] text-white font-condensed font-black hover:bg-[var(--rd)] text-xs uppercase" onclick="doReset()">Hapus Semua</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN SUCCESS ANIMATION OVERLAY -->
+<div id="adminSuccessOverlay" class="hidden"></div>
+
+<!-- SCRIPT LOGIC -->
+<script>
+// ═══════════════════════════════════════════
+// DATA TIM (FLCN Diubah menjadi SKY)
+// ═══════════════════════════════════════════
+const TEAMS = [
+  {id:'ANF',  name:'ANF',          abbr:'ANF', color:'#FF5252', bg:'#3B0B0B'},
+  {id:'SKY',  name:'Skyline',      abbr:'SKY', color:'#00E5FF', bg:'#0A2633'},
+  {id:'KAGE', name:'Kage',         abbr:'KGE', color:'#CE93D8', bg:'#1E0A2B'},
+  {id:'PS',   name:'PS',           abbr:'PS',  color:'#4FC3F7', bg:'#021E2D'},
+  {id:'S7S',  name:'S7S',          abbr:'S7S', color:'#80CBC4', bg:'#011E1B'},
+  {id:'LVR',  name:'Louvre',       abbr:'LVR', color:'#DCE775', bg:'#262800'},
+  {id:'IPOS', name:'Ipos Is Bhak', abbr:'IPB', color:'#F48FB1', bg:'#2D0D1A'},
+  {id:'ECP',  name:'Atam Arang',   abbr:'ATA', color:'#9FA8DA', bg:'#0E1030'},
+  {id:'GOA',  name:'Goa',          abbr:'GOA', color:'#FFD54F', bg:'#2B1F00'},
+];
+
+// FIXTURE BARU — 9 Week, 3 Day per Week
+const FIXTURE = {
+  1:{
+    1:[['PS','ECP'],    ['IPOS','KAGE']],
+    2:[['S7S','GOA'],   ['ECP','ANF'],   ['SKY','IPOS']],
+    3:[['LVR','PS'],    ['S7S','SKY'],   ['KAGE','ANF']],
+  },
+  2:{
+    1:[['ANF','GOA'],   ['LVR','IPOS']],
+    2:[['GOA','PS'],    ['ECP','S7S'],   ['SKY','LVR']],
+    3:[['IPOS','ECP'],  ['KAGE','SKY'],  ['PS','S7S']],
+  },
+  3:{
+    1:[['ANF','LVR'],   ['IPOS','S7S']],
+    2:[['SKY','GOA'],   ['ANF','PS'],    ['KAGE','ECP']],
+    3:[['PS','IPOS'],   ['GOA','KAGE'],  ['ECP','LVR']],
+  },
+  4:{
+    1:[['IPOS','ANF'],  ['S7S','LVR']],
+    2:[['SKY','PS'],    ['KAGE','S7S'],  ['GOA','ECP']],
+    3:[['ANF','SKY'],   ['PS','KAGE'],   ['LVR','GOA']],
+  },
+  5:{
+    1:[['GOA','IPOS'],  ['S7S','ANF']],
+    2:[['LVR','KAGE'],  ['ECP','SKY'],   ['S7S','PS']],
+    3:[['ECP','IPOS'],  ['GOA','ANF'],   ['LVR','SKY']],
+  },
+  6:{
+    1:[['IPOS','LVR'],  ['ECP','GOA']],
+    2:[['S7S','ECP'],   ['SKY','ANF'],   ['KAGE','PS']],
+    3:[['IPOS','SKY'],  ['ANF','KAGE'],  ['GOA','S7S']],
+  },
+  7:{
+    1:[['GOA','LVR'],   ['PS','SKY']],
+    2:[['LVR','ECP'],   ['S7S','KAGE'],  ['ANF','IPOS']],
+    3:[['KAGE','GOA'],  ['IPOS','PS'],   ['SKY','S7S']],
+  },
+  8:{
+    1:[['PS','GOA'],    ['LVR','ANF']],
+    2:[['S7S','IPOS'],  ['SKY','KAGE'],  ['ANF','ECP']],
+    3:[['LVR','S7S'],   ['ECP','PS'],    ['KAGE','IPOS']],
+  },
+  9:{
+    1:[['PS','LVR'],    ['SKY','ECP']],
+    2:[['GOA','SKY'],   ['ECP','KAGE'],  ['PS','ANF']],
+    3:[['KAGE','LVR'],  ['ANF','S7S'],   ['IPOS','GOA']],
+  },
+};
+
+const WEEKS = [1,2,3,4,5,6,7,8,9];
+const RESULTS_KEY = 'iml_s1_results_sky';
+const WEEK_KEY    = 'iml_s1_week_sky';
+const MVP_KEY     = 'iml_s1_mvp_sky';
+const ROLE_KEY    = 'iml_s1_role'; // Menyimpan state login admin/viewer
+
+let results = {};   // key -> {scoreA, scoreB}
+let mvpData = {};   // key -> {player, teamId}
+let currentWeek = 1;
+let matchData = []; // flat list
+let isAdmin = false; // State role saat ini
+
+// ═══════════════════════════════════════════
+// BUILD DATA PERTANDINGAN
+// ═══════════════════════════════════════════
+function buildMatchData() {
+  matchData = [];
+  WEEKS.forEach(w => {
+    [1,2,3].forEach(md => {
+      (FIXTURE[w][md]||[]).forEach(([a,b], i) => {
+        matchData.push({
+          week: w, matchday: md, matchNum: i+1,
+          teamA: a, teamB: b,
+          key: `w${w}md${md}m${i+1}_${a}_${b}`
+        });
+      });
+    });
+  });
+}
+
+// ═══════════════════════════════════════════
+// STORAGE & SETTING ROLE
+// ═══════════════════════════════════════════
+function save() {
+  localStorage.setItem(RESULTS_KEY, JSON.stringify(results));
+  localStorage.setItem(WEEK_KEY, currentWeek);
+  localStorage.setItem(MVP_KEY, JSON.stringify(mvpData));
+}
+
+function load() {
+  try { results = JSON.parse(localStorage.getItem(RESULTS_KEY)||'{}'); } catch(e){results={};}
+  try { mvpData = JSON.parse(localStorage.getItem(MVP_KEY)||'{}'); } catch(e){mvpData={};}
+  currentWeek = parseInt(localStorage.getItem(WEEK_KEY)||'1')||1;
+  isAdmin = localStorage.getItem(ROLE_KEY) === 'true';
+  loadPrevRankings();
+}
+
+function updateRoleUI() {
+  const roleText = document.getElementById('roleText');
+  const roleDot = document.getElementById('roleDot');
+  const adminBanner = document.getElementById('adminBanner');
+  const adminResetBtn = document.getElementById('adminResetBtn');
+
+  if (isAdmin) {
+    roleText.textContent = "Admin Mode";
+    roleDot.className = "w-2.5 h-2.5 rounded-full bg-[var(--green)] shadow-[0_0_8px_var(--green)]";
+    adminBanner.classList.remove('hidden');
+    adminResetBtn.classList.remove('hidden');
+  } else {
+    roleText.textContent = "Viewer Mode";
+    roleDot.className = "w-2.5 h-2.5 rounded-full bg-slate-500";
+    adminBanner.classList.add('hidden');
+    adminResetBtn.classList.add('hidden');
+  }
+}
+
+function toggleRoleAction() {
+  if (isAdmin) {
+    // Logout admin
+    isAdmin = false;
+    localStorage.setItem(ROLE_KEY, 'false');
+    updateRoleUI();
+    renderAll();
+  } else {
+    // Buka modal login admin
+    openLogin();
+  }
+}
+
+function openLogin() {
+  const modal = document.getElementById('loginOverlay');
+  document.getElementById('passcodeInput').value = '';
+  document.getElementById('loginError').classList.add('hidden');
+  modal.classList.remove('opacity-0', 'pointer-events-none');
+}
+
+function closeLogin() {
+  const modal = document.getElementById('loginOverlay');
+  modal.classList.add('opacity-0', 'pointer-events-none');
+}
+
+function submitLogin() {
+  const passcode = document.getElementById('passcodeInput').value;
+  if (passcode === 'IML123*admin1ml') {
+    isAdmin = true;
+    localStorage.setItem(ROLE_KEY, 'true');
+    closeLogin();
+    updateRoleUI();
+    renderAll();
+    showAdminSuccessAnim();
+  } else {
+    document.getElementById('loginError').classList.remove('hidden');
+  }
+}
+
+// Menjalankan login dengan menekan tombol Enter
+document.getElementById('passcodeInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') submitLogin();
+});
+
+function doReset() {
+  [RESULTS_KEY, WEEK_KEY, MVP_KEY, PREV_RANKINGS_KEY].forEach(k=>localStorage.removeItem(k));
+  results={}; mvpData={}; currentWeek=1; prevRankings={};
+  closeReset();
+  renderAll();
+}
+
+// ═══════════════════════════════════════════
+// KONTROL PERHITUNGAN KLASEMEN
+// ═══════════════════════════════════════════
+function computeStandings() {
+  const s = {};
+  TEAMS.forEach(t => { s[t.id]={pts:0,mw:0,ml:0,gw:0,gl:0,ngw:0,history:[]}; });
+
+  const sorted = [...matchData].sort((a,b)=>a.week-b.week||a.matchday-b.matchday||a.matchNum-b.matchNum);
+
+  sorted.forEach(m => {
+    const r = results[m.key];
+    if(!r) return;
+    const {scoreA, scoreB} = r;
+    const sA=s[m.teamA], sB=s[m.teamB];
+    sA.gw+=scoreA; sA.gl+=scoreB;
+    sB.gw+=scoreB; sB.gl+=scoreA;
+    sA.ngw+=scoreA-scoreB;
+    sB.ngw+=scoreB-scoreA;
+
+    if(scoreA>scoreB){ // A Menang
+      sA.mw++; sB.ml++;
+      sA.pts += scoreB===0?3:2;
+      sB.pts += scoreA===2?1:0;
+      sA.history.push('W'); sB.history.push('L');
+    } else { // B Menang
+      sB.mw++; sA.ml++;
+      sB.pts += scoreA===0?3:2;
+      sA.pts += scoreB===2?1:0;
+      sB.history.push('W'); sA.history.push('L');
+    }
+  });
+
+  const arr = TEAMS.map(t=>({...t,...s[t.id]}));
+  arr.sort((a,b)=>{
+    if(b.pts!==a.pts) return b.pts-a.pts;
+    if(b.mw!==a.mw)  return b.mw-a.mw;
+    if(b.ngw!==a.ngw) return b.ngw-a.ngw;
+    return b.gw-a.gw;
+  });
+  return arr;
+}
+
+function getStreak(history) {
+  if(!history.length) return {type:'-',count:0};
+  const last=history[history.length-1];
+  let n=0;
+  for(let i=history.length-1; i>=0; i--){
+    if(history[i]===last) n++; else break;
+  }
+  return {type:last,count:n};
+}
+
+function getForm5(history) {
+  return history.slice(-5);
+}
+
+function getStatus(rank) {
+  if(rank<=2)  return 'UB';
+  if(rank<=6)  return 'LB';
+  return 'EL';
+}
+
+// Hitung sisa match per tim
+function teamRemainingMap() {
+  const rem = {};
+  TEAMS.forEach(t => { rem[t.id] = 0; });
+  matchData.forEach(m => {
+    if (!results[m.key]) {
+      rem[m.teamA]++;
+      rem[m.teamB]++;
+    }
+  });
+  return rem;
+}
+
+// Badge math:
+// 'upper'   = rank 1-2, pts > max yg bisa dicapai rank-3
+// 'playoff' = rank 3-6, pts > max yg bisa dicapai rank-7
+// 'elim'    = rank 7-9, maxPts < pts rank-6 saat ini
+function getBadge(st, rank, rem) {
+  const idx = rank - 1;
+  const t = st[idx];
+  const tRem = rem[t.id];
+
+  if (rank <= 2) {
+    const r3 = st[2];
+    const max3 = r3 ? r3.pts + rem[r3.id] * 3 : 0;
+    if (t.pts > max3) return 'upper';
+    return null;
+  }
+
+  if (rank <= 6) {
+    const r7 = st[6];
+    const max7 = r7 ? r7.pts + rem[r7.id] * 3 : 0;
+    if (t.pts > max7) return 'playoff';
+    return null;
+  }
+
+  // rank 7-9: elim jika maxPts < pts rank-6
+  const r6 = st[5];
+  const maxThis = t.pts + tRem * 3;
+  if (r6 && maxThis < r6.pts) return 'elim';
+  return null;
+}
+
+// ═══════════════════════════════════════════
+// NAVIGASI PAGE
+// ═══════════════════════════════════════════
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('block'));
+  
+  // Reset desktop tab active classes
+  document.querySelectorAll('.nav-tab').forEach(t=> {
+    t.classList.remove('active', 'text-[var(--red)]', 'border-[var(--red)]');
+    t.classList.add('text-[var(--muted)]', 'border-transparent');
+  });
+
+  // Reset mobile tab active classes
+  document.querySelectorAll('.nav-tab-m').forEach(t=> {
+    t.classList.remove('active', 'bg-[var(--red)]', 'text-white');
+    t.classList.add('text-[var(--muted)]');
+  });
+
+  // Activate selected page
+  document.getElementById('page-'+id).classList.remove('hidden');
+  document.getElementById('page-'+id).classList.add('block');
+
+  // Set active styles
+  const deskTab = document.getElementById('tab-'+id);
+  if(deskTab) {
+    deskTab.classList.add('active', 'text-[var(--red)]', 'border-[var(--red)]');
+    deskTab.classList.remove('text-[var(--muted)]', 'border-transparent');
+  }
+
+  const mobTab = document.getElementById('tab-m-'+id);
+  if(mobTab) {
+    mobTab.classList.add('active', 'bg-[var(--red)]', 'text-white');
+    mobTab.classList.remove('text-[var(--muted)]');
+  }
+  // Reload specific calculations
+  if(id==='h2h')        renderH2H();
+  if(id==='history')    renderHistory();
+  if(id==='mvp')        renderMVP();
+  if(id==='playoff')    renderPlayoff();
+  if(id==='magic')      renderMagic();
+}
+
+function renderAll() {
+  renderStatsCards();
+  renderStandings();
+  renderWeekTabs();
+  renderSchedule();
+}
+
+// ═══════════════════════════════════════════
+// PANEL RINGKASAN DATA
+// ═══════════════════════════════════════════
+function renderStatsCards() {
+  const total = matchData.length;
+  const played = matchData.filter(m=>results[m.key]).length;
+  const st = computeStandings();
+  const leader = st[0];
+  const mvpCounts = buildMvpCounts();
+  const topMvp = Object.entries(mvpCounts).sort((a,b)=>b[1].count-a[1].count)[0];
+
+  document.getElementById('statsCards').innerHTML = `
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-lg">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] uppercase mb-1">Match Played</div>
+      <div class="font-condensed font-black text-3xl text-[var(--tx)] leading-none">${played}</div>
+      <div class="text-[11px] text-[var(--muted)] mt-1.5">dari ${total} total match</div>
+    </div>
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-lg">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] uppercase mb-1">Sisa Match</div>
+      <div class="font-condensed font-black text-3xl text-[var(--blue)] leading-none">${total-played}</div>
+      <div class="text-[11px] text-[var(--muted)] mt-1.5">belum dimainkan</div>
+    </div>
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-lg">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] uppercase mb-1">Leaderboard Peak</div>
+      <div class="font-condensed font-black text-xl text-[var(--gold)] truncate leading-tight">${leader.name}</div>
+      <div class="text-[11px] text-[var(--muted)] mt-1">${leader.pts} Pts · ${leader.mw}W–${leader.ml}L</div>
+    </div>
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-lg">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] uppercase mb-1">Top MVP</div>
+      <div class="font-condensed font-black text-xl text-[var(--yellow)] truncate leading-tight">${topMvp ? topMvp[1].player : 'Belum Ada'}</div>
+      <div class="text-[11px] text-[var(--muted)] mt-1">${topMvp ? topMvp[1].count + ' Match MVP' : '-'}</div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════
+// RANKING MOVEMENT TRACKER
+// ═══════════════════════════════════════════
+const PREV_RANKINGS_KEY = 'iml_s1_prev_rankings_sky';
+let prevRankings = {}; // teamId -> rank (last saved)
+
+function loadPrevRankings() {
+  try { prevRankings = JSON.parse(localStorage.getItem(PREV_RANKINGS_KEY)||'{}'); } catch(e){ prevRankings={}; }
+}
+
+function savePrevRankings(st) {
+  const snap = {};
+  st.forEach((t, i) => { snap[t.id] = i + 1; });
+  localStorage.setItem(PREV_RANKINGS_KEY, JSON.stringify(snap));
+  prevRankings = snap;
+}
+
+function getMovementIcon(teamId, currentRank) {
+  const prev = prevRankings[teamId];
+  if(prev === undefined) return '<span class="text-[var(--muted)] text-xs">➖</span>';
+  if(currentRank < prev) return '<span class="text-[var(--green)] text-xs font-bold" title="Naik '+(prev-currentRank)+' posisi">🔺</span>';
+  if(currentRank > prev) return '<span class="text-red-400 text-xs font-bold" title="Turun '+(currentRank-prev)+' posisi">🔻</span>';
+  return '<span class="text-[var(--muted)] text-xs">➖</span>';
+}
+
+// ═══════════════════════════════════════════
+// RENDERING KLASEMEN UTAMA
+// ═══════════════════════════════════════════
+function renderStandings() {
+  const st = computeStandings();
+  const rem = teamRemainingMap();
+  document.getElementById('standingsBody').innerHTML = st.map((t, i)=>{
+    const rank=i+1;
+    const status=getStatus(rank);
+    const badge_type=getBadge(st, rank, rem);
+    const rnkCls=rank===1?'text-[var(--gold)] text-lg':rank===2?'text-slate-500':rank===3?'text-amber-700':'text-[var(--muted)]';
+    let divCls='';
+    if(rank===1) divCls='zd-ub';
+    else if(rank===3) divCls='zd-lb';
+    else if(rank===7) divCls='zd-el';
+    else if(rank===8) divCls='zd-el';
+
+    const ngwCls=t.ngw>0?'text-[var(--green)]':t.ngw<0?'text-red-400':'text-[var(--muted)]';
+    const ngwStr=t.ngw>0?`+${t.ngw}`:`${t.ngw}`;
+
+    const streak=getStreak(t.history);
+    const streakHtml=streak.type==='-'?'<span class="text-[var(--muted)]">—</span>'
+      :streak.type==='W'
+        ?`<span class="font-condensed font-bold text-xs text-[var(--green)]">W${streak.count}</span>`
+        :`<span class="font-condensed font-bold text-xs text-red-400">L${streak.count}</span>`;
+
+    const form=getForm5(t.history);
+    const formHtml=`<div class="flex gap-1 items-center justify-center">${
+      Array.from({length:5}, (_, fi)=>{
+        const idx=fi-(5-form.length);
+        if(idx<0) return `<div class="w-4.5 h-4.5 text-[9px] rounded bg-[var(--s3)] text-[var(--muted)] font-bold flex items-center justify-center">·</div>`;
+        return form[idx]==='W'
+          ?`<div class="w-5 h-5 text-[10px] rounded bg-emerald-500/10 border border-emerald-500/20 text-[var(--green)] font-bold flex items-center justify-center">W</div>`
+          :`<div class="w-5 h-5 text-[10px] rounded bg-red-500/10 border border-red-500/20 text-red-400 font-bold flex items-center justify-center">L</div>`;
+      }).join('')
+    }</div>`;
+
+    let badge='';
+    if(badge_type==='upper')
+      badge=`<span class="inline-flex items-center gap-1 font-condensed font-bold text-[9px] tracking-wide bg-[var(--gdim)] text-[var(--green)] border border-emerald-500/20 px-2 py-0.5 rounded uppercase">✓ Upper</span>`;
+    else if(badge_type==='playoff')
+      badge=`<span class="inline-flex items-center gap-1 font-condensed font-bold text-[9px] tracking-wide bg-[var(--bdim)] text-[var(--blue)] border border-sky-500/20 px-2 py-0.5 rounded uppercase">✓ Playoff</span>`;
+    else if(badge_type==='elim')
+      badge=`<span class="inline-flex items-center gap-1 font-condensed font-bold text-[9px] tracking-wide bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded uppercase">✗ Elim</span>`;
+
+    const mvmtIcon = getMovementIcon(t.id, rank);
+
+    return `<tr class="${divCls} border-b border-[var(--bd)] hover:bg-black/[0.01] transition-colors">
+      <td class="p-3 text-center font-condensed font-black text-sm"><span class="${rnkCls}">${rank}</span></td>
+      <td class="p-3 text-center">${mvmtIcon}</td>
+      <td class="p-3">
+        <div class="flex items-center gap-3">
+          <div class="w-7 h-7 rounded-full font-condensed font-bold text-[10px] flex items-center justify-center shadow-inner" style="background:${t.bg};color:${t.color}">${t.abbr}</div>
+          <span class="font-condensed font-bold text-sm text-[var(--tx)]">${t.name}</span>
+        </div>
+      </td>
+      <td class="p-3 text-center font-condensed font-black text-base text-[var(--tx)]">${t.pts}</td>
+      <td class="p-3 text-center font-condensed font-bold text-sm whitespace-nowrap"><span class="text-[var(--green)]">${t.mw}</span><span class="text-[var(--muted)]">-</span><span class="text-red-400">${t.ml}</span></td>
+      <td class="p-3 text-center font-condensed font-bold text-sm ${ngwCls}">${ngwStr}</td>
+      <td class="p-3 text-center font-condensed text-sm whitespace-nowrap"><span class="text-[var(--blue)]">${t.gw}</span><span class="text-[var(--muted)]">-</span><span class="text-orange-400">${t.gl}</span></td>
+      <td class="p-3 text-center hidden md:table-cell">${streakHtml}</td>
+      <td class="p-3 text-center">${formHtml}</td>
+      <td class="p-3 text-center">${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// KONTROL PENENTUAN JADWAL MINGGUAN
+// ═══════════════════════════════════════════
+function renderWeekTabs() {
+  document.getElementById('weekTabs').innerHTML = WEEKS.map(w=>{
+    const wm=matchData.filter(m=>m.week===w);
+    const done=wm.filter(m=>results[m.key]).length;
+    const activeCls = w===currentWeek 
+      ? 'bg-[var(--red)] border-[var(--red)] text-white font-bold' 
+      : 'bg-[var(--s2)] border-[var(--bd)] text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--red)]';
+    return `<button class="px-4 py-2 rounded-full border text-xs font-condensed font-bold tracking-wider transition-all whitespace-nowrap flex-shrink-0 ${activeCls}" onclick="selWeek(${w})">
+      WEEK ${w} <span class="text-[10px] opacity-75 ml-1.5">${done}/${wm.length} Match</span>
+    </button>`;
+  }).join('');
+
+  const wm=matchData.filter(m=>m.week===currentWeek);
+  const done=wm.filter(m=>results[m.key]).length;
+  document.getElementById('wInfo').textContent=`Week ${currentWeek}`;
+  document.getElementById('wProg').innerHTML=`Tuntas: <b class="text-[var(--red)]">${done}</b> / ${wm.length} Match`;
+}
+
+function selWeek(w){
+  currentWeek=w; save();
+  renderWeekTabs(); renderSchedule();
+}
+
+function renderSchedule() {
+  const wm=matchData.filter(m=>m.week===currentWeek);
+  const byMD={};
+  wm.forEach(m=>{ if(!byMD[m.matchday]) byMD[m.matchday]=[]; byMD[m.matchday].push(m); });
+
+  let html='';
+  const mdLabels = {1:'Jumat', 2:'Sabtu', 3:'Minggu'};
+  [1,2,3].forEach(md=>{
+    if(!byMD[md]) return;
+    html+=`<div class="mb-8">
+      <div class="inline-block bg-[var(--s2)] border border-[var(--bd)] px-3 py-1.5 rounded-lg font-condensed font-bold text-xs text-[var(--muted)] tracking-widest uppercase mb-4">${mdLabels[md]}</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">`;
+    byMD[md].forEach(m=>{
+      html += buildMatchCard(m);
+    });
+    html+=`</div></div>`;
+  });
+  document.getElementById('scheduleBody').innerHTML=html;
+}
+
+function buildMatchCard(m) {
+  const r=results[m.key];
+  const done=!!r;
+  const tA=TEAMS.find(t=>t.id===m.teamA);
+  const tB=TEAMS.find(t=>t.id===m.teamB);
+  const mvp=mvpData[m.key];
+
+  let scoreBlock, btns;
+  
+  if(done){
+    const {scoreA, scoreB}=r;
+    const aW=scoreA>scoreB;
+    scoreBlock=`<div class="flex items-center gap-1 px-2 py-1 rounded bg-[var(--s3)] border border-[var(--bd)]">
+      <span class="font-condensed font-black text-xl ${aW?'text-[var(--red)]':'text-[var(--muted)]'} w-6 text-center">${scoreA}</span>
+      <span class="text-[var(--muted)] text-xs">:</span>
+      <span class="font-condensed font-black text-xl ${!aW?'text-[var(--red)]':'text-[var(--muted)]'} w-6 text-center">${scoreB}</span>
+    </div>`;
+
+    // Mode Admin vs User untuk buttons/form
+    if (isAdmin) {
+      btns=`<div class="grid grid-cols-4 gap-1 mb-2.5">
+        ${['2-0','2-1','1-2','0-2'].map(s=>{
+          const [sA,sB]=s.split('-').map(Number);
+          const sel=sA===scoreA&&sB===scoreB;
+          return `<button class="text-[10px] font-condensed font-bold py-1 px-0.5 rounded border transition-all ${sel?'bg-[var(--red)] border-[var(--red)] text-white':'bg-[var(--s2)] border-[var(--bd)] text-[var(--muted)]'}" disabled>${s}</button>`;
+        }).join('')}
+      </div>
+      <button class="w-full bg-red-50 border border-red-200 text-[var(--red)] font-condensed font-bold text-[10px] tracking-wide py-1.5 rounded-lg hover:bg-[var(--red)] hover:text-white transition-all uppercase mb-2" onclick="undoResult('${m.key}')">✕ Undo Hasil</button>
+      
+      <div class="mt-2 bg-[var(--s3)] border border-[var(--bd)] rounded-lg p-2">
+        <div class="font-condensed font-bold text-[9px] text-[var(--muted)] uppercase tracking-wider mb-1.5">⭐ MVP per Game (Bo3)</div>
+        ${Array.from({length: 3}, (_, gi)=>{
+          const gameNum = gi+1;
+          const gKey = `${m.key}_g${gameNum}`;
+          const gMvp = mvpData[gKey];
+          const isPlayed = gameNum <= scoreA+scoreB;
+          return `<div class="flex gap-1 mb-1 items-center ${!isPlayed?'opacity-40':''}">
+            <span class="font-condensed font-bold text-[9px] text-[var(--muted)] w-8 flex-shrink-0">G${gameNum}</span>
+            <input class="flex-1 bg-[var(--s1)] border border-[var(--bd)] text-[var(--tx)] font-medium text-[10px] py-1 px-2 rounded focus:border-[var(--red)] outline-none" 
+              id="mvpIn_${gKey}" placeholder="${isPlayed?'Nama pemain...':'(tidak dimainkan)'}" value="${gMvp?gMvp.player:''}"
+              ${!isPlayed?'disabled':''}
+              onkeydown="if(event.key==='Enter') saveGameMvp('${m.key}',${gameNum},'${m.teamA}','${m.teamB}',${r.scoreA},${r.scoreB})">
+            <button class="bg-[var(--s1)] hover:bg-[var(--green)] hover:text-white border border-[var(--bd)] text-[var(--muted)] font-condensed font-bold text-[9px] px-2 py-1 rounded transition-all ${!isPlayed?'pointer-events-none':''}" 
+              onclick="saveGameMvp('${m.key}',${gameNum},'${m.teamA}','${m.teamB}',${r.scoreA},${r.scoreB})">✓</button>
+          </div>`;
+        }).join('')}
+        <div class="mt-2 pt-2 border-t border-[var(--bd)]">
+          <div class="font-condensed font-bold text-[9px] text-[var(--muted)] uppercase tracking-wider mb-1.5">🚫 Walkout / WO</div>
+          <div class="flex gap-1 items-center">
+            <input class="flex-1 bg-[var(--s1)] border border-[var(--bd)] text-[var(--tx)] font-medium text-[10px] py-1 px-2 rounded focus:border-[var(--orange)] outline-none" 
+              id="woIn_${m.key}" placeholder="Nama tim WO..." value="${mvpData[m.key+'_wo']?mvpData[m.key+'_wo'].player:''}"
+              onkeydown="if(event.key==='Enter') saveWO('${m.key}','${m.teamA}','${m.teamB}')">
+            <button class="bg-[var(--s1)] hover:bg-[var(--orange)] hover:text-white border border-[var(--bd)] text-[var(--muted)] font-condensed font-bold text-[9px] px-2 py-1 rounded transition-all" 
+              onclick="saveWO('${m.key}','${m.teamA}','${m.teamB}')">✓</button>
+            ${mvpData[m.key+'_wo'] ? `<button class="bg-red-50 hover:bg-red-500 hover:text-white border border-red-200 text-red-400 font-condensed font-bold text-[9px] px-2 py-1 rounded transition-all" onclick="clearWO('${m.key}')">✕</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+    } else {
+      // Viewer Mode
+      btns=`<div class="grid grid-cols-4 gap-1 mb-2">
+        ${['2-0','2-1','1-2','0-2'].map(s=>{
+          const [sA,sB]=s.split('-').map(Number);
+          const sel=sA===scoreA&&sB===scoreB;
+          return `<button class="text-[10px] font-condensed font-bold py-1 px-0.5 rounded border transition-all ${sel?'bg-[var(--red)] border-[var(--red)] text-white':'bg-[var(--s2)] border-[var(--bd)] text-[var(--muted)]/40'}" disabled>${s}</button>`;
+        }).join('')}
+      </div>`;
+    }
+
+    // Show per-game MVPs (viewer mode)
+    const totalGames = scoreA + scoreB;
+    const gameMvpHtml = Array.from({length: totalGames}, (_, gi)=>{
+      const gKey = `${m.key}_g${gi+1}`;
+      const gMvp = mvpData[gKey];
+      if(!gMvp) return '';
+      return `<div class="flex items-center gap-1 text-[10px]">
+        <span class="font-condensed font-bold text-[var(--muted)] w-6">G${gi+1}</span>
+        <span class="text-[var(--yellow)] font-semibold">⭐ ${gMvp.player} <span class="text-[var(--muted)]">(${TEAMS.find(t=>t.id===gMvp.teamId)?.abbr||''})</span></span>
+      </div>`;
+    }).join('');
+    
+    // Show WO badge if any
+    const woData = mvpData[m.key+'_wo'];
+    const woHtml = woData ? `<div class="flex items-center gap-1 text-[10px] mt-1 pt-1 border-t border-amber-200">
+      <span class="font-condensed font-bold text-[var(--muted)] w-6">WO</span>
+      <span class="text-[var(--orange)] font-semibold">🚫 ${woData.player}</span>
+    </div>` : '';
+    
+    if(gameMvpHtml || woHtml) {
+      btns += `<div class="mt-2 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">${gameMvpHtml}${woHtml}</div>`;
+    }
+  } else {
+    scoreBlock=`<div class="font-condensed font-black text-xs text-[var(--muted)] px-3 py-1 rounded bg-[var(--s2)] border border-[var(--bd)] tracking-wider">VS</div>`;
+    
+    if (isAdmin) {
+      btns=`<div class="grid grid-cols-4 gap-1">
+        ${['2-0','2-1','1-2','0-2'].map(s=>{
+          const [sA,sB]=s.split('-').map(Number);
+          return `<button class="bg-[var(--s2)] border border-[var(--bd)] text-[var(--muted)] font-condensed font-bold text-[11px] py-2 rounded-lg hover:bg-[var(--red)] hover:border-[var(--red)] hover:text-white transition-all" onclick="setResult('${m.key}',${sA},${sB})">${s}</button>`;
+        }).join('')}
+      </div>`;
+    } else {
+      btns=`<div class="text-center py-2.5 bg-[var(--s2)] rounded-lg border border-[var(--bd)] text-[var(--muted)] font-condensed text-xs italic tracking-wider">Menunggu Hasil Pertandingan</div>`;
+    }
+  }
+
+  const aWCls = done ? (r.scoreA > r.scoreB ? 'text-[var(--tx)] font-bold' : 'text-[var(--muted)]') : '';
+  const bWCls = done ? (r.scoreB > r.scoreA ? 'text-[var(--tx)] font-bold' : 'text-[var(--muted)]') : '';
+
+  return `<div class="bg-[var(--s1)] border ${done?'border-green-300/50':'border-[var(--bd)]'} rounded-xl p-4.5 flex flex-col justify-between shadow-sm hover:shadow-md hover:scale-[1.01] transition-all" id="mc_${m.key}">
+    <div>
+      <div class="flex items-center justify-between mb-4 pb-2 border-b border-[var(--bd)]">
+        <span class="font-condensed font-black text-[10px] text-[var(--muted)] tracking-wider">MATCH ${m.matchNum}</span>
+        <div class="w-2 h-2 rounded-full ${done?'bg-[var(--green)]':'bg-[var(--s4)]'}"></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2.5 mb-5">
+        <!-- TEAM A -->
+        <div class="flex-1 flex flex-col items-center text-center min-w-0">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center font-condensed font-bold text-xs transition-opacity ${done&&r.scoreA<r.scoreB?'opacity-35':''}" style="background:${tA.bg};color:${tA.color}">${tA.abbr}</div>
+          <span class="font-condensed font-bold text-xs text-[var(--tx)] truncate max-w-full mt-2 leading-tight ${aWCls}">${tA.name}</span>
+        </div>
+
+        <!-- SCORE CONTAINER -->
+        ${scoreBlock}
+
+        <!-- TEAM B -->
+        <div class="flex-1 flex flex-col items-center text-center min-w-0">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center font-condensed font-bold text-xs transition-opacity ${done&&r.scoreB<r.scoreA?'opacity-35':''}" style="background:${tB.bg};color:${tB.color}">${tB.abbr}</div>
+          <span class="font-condensed font-bold text-xs text-[var(--tx)] truncate max-w-full mt-2 leading-tight ${bWCls}">${tB.name}</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      ${btns}
+    </div>
+  </div>`;
+}
+
+function setResult(key,scoreA,scoreB){
+  if (!isAdmin) return;
+  // Snapshot current rankings before applying new result
+  savePrevRankings(computeStandings());
+  results[key]={scoreA,scoreB}; save(); renderAll();
+}
+
+function undoResult(key){
+  if (!isAdmin) return;
+  // Snapshot current rankings before undoing
+  savePrevRankings(computeStandings());
+  delete results[key]; delete mvpData[key]; save(); renderAll();
+}
+
+function saveMvp(key,teamA,teamB,scoreA,scoreB){
+  if (!isAdmin) return;
+  const val=document.getElementById('mvpIn_'+key)?.value?.trim();
+  if(!val) return;
+  const winTeam=scoreA>scoreB?teamA:teamB;
+  mvpData[key]={player:val,teamId:winTeam};
+  save(); renderAll();
+}
+
+function saveGameMvp(matchKey, gameNum, teamA, teamB, scoreA, scoreB){
+  if (!isAdmin) return;
+  const gKey = `${matchKey}_g${gameNum}`;
+  const val = document.getElementById('mvpIn_'+gKey)?.value?.trim();
+  if(!val) return;
+  // For game MVP, team is whichever is winning — we store neutral (match winner) as fallback
+  const winTeam = scoreA>scoreB ? teamA : teamB;
+  mvpData[gKey] = {player: val, teamId: winTeam, isGame: true, gameNum};
+  save(); renderAll();
+}
+
+function saveWO(matchKey, teamA, teamB){
+  if (!isAdmin) return;
+  const val = document.getElementById('woIn_'+matchKey)?.value?.trim();
+  if(!val) return;
+  const woKey = matchKey + '_wo';
+  mvpData[woKey] = {player: val, teamId: teamA, isWO: true};
+  save(); renderAll();
+}
+
+function clearWO(matchKey){
+  if (!isAdmin) return;
+  const woKey = matchKey + '_wo';
+  delete mvpData[woKey];
+  save(); renderAll();
+}
+
+// ═══════════════════════════════════════════
+// FITUR HEAD-TO-HEAD
+// ═══════════════════════════════════════════
+function initH2H(){
+  const selA=document.getElementById('h2hA');
+  const selB=document.getElementById('h2hB');
+  selA.innerHTML = '';
+  selB.innerHTML = '';
+  TEAMS.forEach(t=>{
+    selA.innerHTML+=`<option value="${t.id}">${t.name}</option>`;
+    selB.innerHTML+=`<option value="${t.id}">${t.name}</option>`;
+  });
+  selB.value=TEAMS[1].id;
+}
+
+function renderH2H(){
+  const aId=document.getElementById('h2hA').value;
+  const bId=document.getElementById('h2hB').value;
+  if(aId===bId){ 
+    document.getElementById('h2hResult').innerHTML=`<p class="text-[var(--muted)] font-condensed font-semibold italic text-center p-6 bg-[var(--s1)] border border-[var(--bd)] rounded-xl">Silakan pilih dua tim yang berbeda untuk melakukan perbandingan head-to-head.</p>`; 
+    return; 
+  }
+  const tA=TEAMS.find(t=>t.id===aId);
+  const tB=TEAMS.find(t=>t.id===bId);
+
+  const matches=matchData.filter(m=>
+    (m.teamA===aId&&m.teamB===bId)||(m.teamA===bId&&m.teamB===aId)
+  );
+
+  let winsA=0, winsB=0;
+  const rows=matches.map(m=>{
+    const r=results[m.key];
+    if(!r) return '';
+    const aIsA=m.teamA===aId;
+    const scA=aIsA?r.scoreA:r.scoreB;
+    const scB=aIsA?r.scoreB:r.scoreA;
+    if(scA>scB) winsA++; else winsB++;
+    const wStr=scA>scB?`<span class="text-[var(--green)]">${scA}–${scB}</span>`:`<span class="text-red-400">${scA}–${scB}</span>`;
+    return `<div class="flex items-center justify-between p-3.5 border-b border-[var(--bd)] font-condensed text-sm text-[var(--tx)]">
+      <span class="text-[var(--muted)] text-[10px] tracking-widest font-bold">W${m.week} MD${m.matchday}</span>
+      <div class="flex items-center gap-4">
+        <span>${tA.name}</span>
+        <span class="font-black text-base px-2.5 py-0.5 rounded bg-[var(--s3)]">${wStr}</span>
+        <span>${tB.name}</span>
+      </div>
+    </div>`;
+  }).filter(Boolean).join('');
+
+  const wAcol=winsA>winsB?'text-[var(--green)]':winsA<winsB?'text-red-400':'text-[var(--muted)]';
+  const wBcol=winsB>winsA?'text-[var(--green)]':winsB<winsA?'text-red-400':'text-[var(--muted)]';
+
+  document.getElementById('h2hResult').innerHTML=`
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-2xl overflow-hidden shadow-2xl">
+      <div class="grid grid-cols-3 gap-4 p-6 items-center text-center bg-[var(--s2)] border-b border-[var(--bd)]">
+        <div class="flex flex-col items-center">
+          <div class="w-14 h-14 rounded-full flex items-center justify-center font-condensed font-black text-sm shadow-md" style="background:${tA.bg};color:${tA.color}">${tA.abbr}</div>
+          <div class="font-condensed font-black text-lg text-[var(--tx)] mt-3">${tA.name}</div>
+        </div>
+        <div>
+          <div class="flex items-center justify-center gap-3">
+            <span class="font-condensed font-black text-4xl ${wAcol}">${winsA}</span>
+            <span class="text-[var(--muted)] font-condensed text-2xl font-bold">:</span>
+            <span class="font-condensed font-black text-4xl ${wBcol}">${winsB}</span>
+          </div>
+          <span class="text-[10px] font-condensed font-bold tracking-widest uppercase text-[var(--muted)]">Head-to-Head Wins</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-14 h-14 rounded-full flex items-center justify-center font-condensed font-black text-sm shadow-md" style="background:${tB.bg};color:${tB.color}">${tB.abbr}</div>
+          <div class="font-condensed font-black text-lg text-[var(--tx)] mt-3">${tB.name}</div>
+        </div>
+      </div>
+      <div>
+        ${rows||`<div class="p-6 text-center text-[var(--muted)] font-condensed italic text-sm">Kedua tim belum memainkan pertandingan satu sama lain musim ini.</div>`}
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════
+// HISTORY PERTANDINGAN
+// ═══════════════════════════════════════════
+function initHistoryFilter(){
+  const sel=document.getElementById('histTeam');
+  sel.innerHTML = '<option value="">Semua Tim</option>';
+  TEAMS.forEach(t=>{ sel.innerHTML+=`<option value="${t.id}">${t.name}</option>`; });
+}
+
+function renderHistory(){
+  const teamF=document.getElementById('histTeam').value;
+  const weekF=document.getElementById('histWeek').value;
+
+  const played=matchData.filter(m=>{
+    const r=results[m.key];
+    if(!r) return false;
+    if(teamF && m.teamA!==teamF && m.teamB!==teamF) return false;
+    if(weekF && m.week!==parseInt(weekF)) return false;
+    return true;
+  }).sort((a,b)=>b.week-a.week||b.matchday-a.matchday||b.matchNum-a.matchNum);
+
+  if(!played.length){
+    document.getElementById('historyList').innerHTML=`<div class="text-[var(--muted)] font-condensed font-semibold italic text-center p-6 bg-[var(--s1)] border border-[var(--bd)] rounded-xl">Belum ada pertandingan selesai dengan kriteria pencarian tersebut.</div>`;
+    return;
+  }
+
+  document.getElementById('historyList').innerHTML=played.map(m=>{
+    const r=results[m.key];
+    const tA=TEAMS.find(t=>t.id===m.teamA);
+    const tB=TEAMS.find(t=>t.id===m.teamB);
+    const aW=r.scoreA>r.scoreB;
+    const scColor=aW?'text-[var(--green)]':'text-red-400';
+    const totalGames = r.scoreA + r.scoreB;
+    const gameMvpHtml = Array.from({length: totalGames}, (_, gi)=>{
+      const gKey = `${m.key}_g${gi+1}`;
+      const gMvp = mvpData[gKey];
+      if(!gMvp) return '';
+      return `<span class="text-[9px] text-[var(--yellow)] font-semibold">G${gi+1}:${gMvp.player}</span>`;
+    }).filter(Boolean).join(' · ');
+    return `<div class="bg-[var(--s1)] border border-[var(--bd)] hover:border-[var(--bd2)] rounded-xl p-4 flex items-center justify-between gap-4 font-condensed transition-all">
+      <span class="text-[var(--muted)] text-[11px] font-bold tracking-wider w-16 flex-shrink-0">W${m.week} · MD${m.matchday}</span>
+      <div class="flex-1 text-center font-bold text-sm">
+        <span class="${aW?'text-[var(--tx)] font-black':'text-[var(--muted)]'}">${tA.name}</span>
+        <span class="font-black text-base mx-3 px-2 py-0.5 rounded bg-[var(--s2)] ${scColor}">${r.scoreA}–${r.scoreB}</span>
+        <span class="${!aW?'text-[var(--tx)] font-black':'text-[var(--muted)]'}">${tB.name}</span>
+      </div>
+      <div class="w-40 text-right">
+        ${gameMvpHtml ? `<div class="flex flex-col items-end gap-0.5">⭐ ${gameMvpHtml}</div>` : '<span class="text-[var(--muted)] text-[11px] font-medium italic">No MVP data</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// MVP CONTROLLER
+// ═══════════════════════════════════════════
+function buildMvpCounts(){
+  const counts={};
+  Object.entries(mvpData).forEach(([key, {player, teamId}])=>{
+    if(!player) return;
+    const k=player.toLowerCase().trim();
+    if(!counts[k]) counts[k]={player,teamId,count:0,matches:[]};
+    counts[k].count++;
+    // Find match key (game keys have _gN suffix)
+    const matchKey = key.replace(/_g\d+$/, '');
+    const m=matchData.find(x=>x.key===matchKey);
+    if(m && !counts[k].matches.find(x=>x.key===m.key)) counts[k].matches.push(m);
+  });
+  return counts;
+}
+
+function renderMVP(){
+  const counts=buildMvpCounts();
+  const sorted=Object.values(counts).sort((a,b)=>b.count-a.count);
+
+  if(!sorted.length){
+    document.getElementById('mvpGrid').innerHTML=`<div class="col-span-full text-[var(--muted)] font-condensed font-semibold italic text-center p-6 bg-[var(--s1)] border border-[var(--bd)] rounded-xl">Belum ada data MVP yang direkam. Ubah ke Mode Admin dan selesaikan pertandingan untuk menginput MVP.</div>`;
+    document.getElementById('mvpMatchList').innerHTML='';
+    return;
+  }
+
+  document.getElementById('mvpGrid').innerHTML=sorted.map((p, i)=>{
+    const t=TEAMS.find(x=>x.id===p.teamId)||TEAMS[0];
+    const medalColor=i===0?'text-[var(--gold)]':i===1?'text-slate-500':i===2?'text-amber-700':'text-[var(--muted)]';
+    return `<div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 flex flex-col items-center text-center shadow-sm relative overflow-hidden">
+      <div class="h-[2px] w-full absolute top-0 left-0" style="background:${t.color}"></div>
+      <div class="font-condensed font-black text-xs tracking-wider mb-2 ${medalColor}">RANK #${i+1}</div>
+      <div class="font-condensed font-black text-lg text-[var(--tx)] leading-tight mb-0.5 truncate max-w-full">${p.player}</div>
+      <div class="text-[10px] font-condensed font-bold uppercase tracking-wide mb-3" style="color:${t.color}">${t.name}</div>
+      <div class="font-condensed font-black text-3xl text-[var(--yellow)] leading-none">${p.count}</div>
+      <div class="text-[9px] font-condensed tracking-widest text-[var(--muted)] uppercase font-semibold mt-1">MVP Awards</div>
+    </div>`;
+  }).join('');
+
+  // List all MVP matches
+  const allMvpMatches=matchData.filter(m=>{
+    // Include if any game-level or match-level MVP exists
+    return Object.keys(mvpData).some(k => k.startsWith(m.key) && mvpData[k]);
+  }).sort((a,b)=>b.week-a.week||b.matchday-a.matchday);
+  document.getElementById('mvpMatchList').innerHTML=allMvpMatches.map(m=>{
+    const r=results[m.key];
+    if(!r) return '';
+    const tA=TEAMS.find(t=>t.id===m.teamA);
+    const tB=TEAMS.find(t=>t.id===m.teamB);
+    const aW=r.scoreA>r.scoreB;
+    const totalGames = r.scoreA + r.scoreB;
+    const gameMvps = Array.from({length: totalGames}, (_, gi)=>{
+      const gKey = `${m.key}_g${gi+1}`;
+      const gMvp = mvpData[gKey];
+      if(!gMvp) return `<div class="flex items-center gap-1 text-[10px] opacity-50"><span class="font-condensed font-bold text-[var(--muted)] w-8">G${gi+1}</span><span class="text-[var(--muted)] italic">No data</span></div>`;
+      return `<div class="flex items-center gap-1 text-[10px]"><span class="font-condensed font-bold text-[var(--muted)] w-8">G${gi+1}</span><span class="text-[var(--yellow)] font-semibold">⭐ ${gMvp.player} <span class="text-[var(--muted)]">(${TEAMS.find(t=>t.id===gMvp.teamId)?.abbr||''})</span></span></div>`;
+    }).join('');
+    const woData = mvpData[m.key+'_wo'];
+    const woRow = woData ? `<div class="flex items-center gap-1 text-[10px] mt-1 pt-1 border-t border-[var(--bd)]"><span class="font-condensed font-bold text-[var(--muted)] w-8">WO</span><span class="font-semibold" style="color:var(--orange)">🚫 ${woData.player}</span></div>` : '';
+    return `<div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-3.5 font-condensed">
+      <div class="flex items-center gap-4 mb-2">
+        <span class="text-[var(--muted)] text-[11px] font-bold tracking-wider w-16">W${m.week} · MD${m.matchday}</span>
+        <div class="flex-1 text-center">
+          <span class="${aW?'text-[var(--tx)] font-bold':'text-[var(--muted)]'}">${tA.name}</span>
+          <span class="font-black mx-2.5 ${aW?'text-[var(--green)]':'text-red-400'}">${r.scoreA}–${r.scoreB}</span>
+          <span class="${!aW?'text-[var(--tx)] font-bold':'text-[var(--muted)]'}">${tB.name}</span>
+        </div>
+      </div>
+      <div class="bg-[var(--s2)] rounded-lg px-3 py-2 flex flex-col gap-0.5">${gameMvps}${woRow}</div>
+    </div>`;
+  }).filter(Boolean).join('');
+}
+
+// ═══════════════════════════════════════════
+// PLAYOFF BRACKET CONTROLLER
+// ═══════════════════════════════════════════
+function renderPlayoff(){
+  const st=computeStandings();
+  const top6=st.slice(0,6);
+  const rest=st.slice(6);
+
+  // Summary cards
+  document.getElementById('playoffCards').innerHTML=`
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-md">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--green)] uppercase font-bold mb-1.5">Upper Bracket Seeds</div>
+      <div class="font-condensed font-black text-base text-[var(--tx)]">${top6[0]?.name||'TBD'}</div>
+      <div class="font-condensed font-black text-base text-[var(--tx)] mt-0.5">${top6[1]?.name||'TBD'}</div>
+    </div>
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-md">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--blue)] uppercase font-bold mb-1.5">Lower Bracket Seeds</div>
+      <div class="font-condensed font-bold text-xs text-[var(--tx)] truncate leading-relaxed">
+        ${[top6[2], top6[3], top6[4], top6[5]].map((t, idx)=> t ? `#${idx+3} ${t.name}` : 'TBD').join('<br>')}
+      </div>
+    </div>
+    <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4 shadow-md">
+      <div class="font-condensed text-[10px] tracking-wider text-red-400 uppercase font-bold mb-1.5">Eliminated Teams</div>
+      <div class="font-condensed font-medium text-xs text-[var(--muted)] leading-relaxed">
+        ${rest.map(t=> `• ${t.name}`).join('<br>')||'—'}
+      </div>
+    </div>`;
+
+  // Bracket view rendering logic
+  const seeds=top6.map((t,i)=>({...t,seed:i+1}));
+
+  function bTeam(t, isWinner=false){
+    if(!t) return `<div class="flex items-center gap-2 p-2.5 border-b border-[var(--bd)] text-[var(--muted)] font-condensed italic text-xs"><span class="w-4 text-center">?</span><span>TBD</span></div>`;
+    return `<div class="flex items-center gap-2 p-2.5 border-b border-[var(--bd)] text-[var(--tx)] font-condensed font-bold text-xs ${isWinner?'bg-green-50':''}">
+      <span class="w-4 text-center text-[var(--muted)] font-semibold">${t.seed}</span>
+      <div class="w-5 h-5 rounded-full flex items-center justify-center font-black text-[8px]" style="background:${t.bg};color:${t.color}">${t.abbr}</div>
+      <span class="truncate max-w-[110px]">${t.name}</span>
+      <span class="ml-auto text-[var(--muted)] text-[10px] font-bold">${t.pts}pts</span>
+    </div>`;
+  }
+
+  const s=(i)=>seeds[i]||null;
+
+  document.getElementById('bracketView').innerHTML=`
+    <!-- UB Match -->
+    <div class="flex-1 flex flex-col justify-center min-w-[190px]">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] font-bold uppercase text-center mb-3 border-b border-[var(--bd)] pb-1.5">Upper Bracket</div>
+      <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-xl">
+        ${bTeam(s(0))}${bTeam(s(1))}
+      </div>
+    </div>
+
+    <!-- LB Round 1 Match -->
+    <div class="flex-1 flex flex-col justify-around min-w-[190px] py-4">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] font-bold uppercase text-center mb-1 border-b border-[var(--bd)] pb-1.5">LB Round 1</div>
+      <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-xl">
+        ${bTeam(s(2))}${bTeam(s(5))}
+      </div>
+      <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-xl">
+        ${bTeam(s(3))}${bTeam(s(4))}
+      </div>
+    </div>
+
+    <!-- LB Semifinal -->
+    <div class="flex-1 flex flex-col justify-center min-w-[190px]">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] font-bold uppercase text-center mb-3 border-b border-[var(--bd)] pb-1.5">LB Semifinal</div>
+      <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-xl">
+        ${bTeam(null)}${bTeam(null)}
+      </div>
+    </div>
+
+    <!-- LB Final -->
+    <div class="flex-1 flex flex-col justify-center min-w-[190px]">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] font-bold uppercase text-center mb-3 border-b border-[var(--bd)] pb-1.5">LB Final</div>
+      <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-xl">
+        ${bTeam(null)}${bTeam(null)}
+      </div>
+    </div>
+
+    <!-- Grand Final -->
+    <div class="flex-1 flex flex-col justify-center min-w-[190px]">
+      <div class="font-condensed text-[10px] tracking-wider text-[var(--muted)] font-bold uppercase text-center mb-3 border-b border-[var(--bd)] pb-1.5">Grand Final</div>
+      <div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl overflow-hidden shadow-xl border-yellow-500/25">
+        ${bTeam(null)}${bTeam(null)}
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════
+// MAGIC NUMBER CONTROLLER
+// ═══════════════════════════════════════════
+function renderMagic(){
+  const st=computeStandings();
+  const totalMatches=matchData.length;
+
+  const teamRemaining={};
+  TEAMS.forEach(t=>{ teamRemaining[t.id]=0; });
+  matchData.forEach(m=>{
+    if(!results[m.key]){
+      teamRemaining[m.teamA]++;
+      teamRemaining[m.teamB]++;
+    }
+  });
+
+  const rank7pts = st[6]?.pts ?? 0;
+  const rank6pts = st[5]?.pts ?? 0;
+
+  document.getElementById('mnGrid').innerHTML = st.map((t, i)=>{
+    const rank=i+1;
+    const rem=teamRemaining[t.id];
+    const maxPossible=t.pts+(rem*3);
+
+    let val, lbl, cls;
+    if(rank<=6){
+      const max7 = rank7pts + (teamRemaining[st[6]?.id||'']||0)*3;
+      if(t.pts > max7){
+        val='✓'; lbl='Lolos Playoff'; cls='text-[var(--green)]';
+      } else {
+        const needed = Math.max(0, max7 - t.pts + 1);
+        const winsNeeded = Math.ceil(needed/3);
+        if(winsNeeded===0){ val='✓'; lbl='Lolos Playoff'; cls='text-[var(--green)]'; }
+        else if(winsNeeded<=2){ val=winsNeeded+'W'; lbl='Kemenangan lagi untuk aman'; cls='text-[var(--blue)]'; }
+        else if(winsNeeded<=4){ val=winsNeeded+'W'; lbl='Kemenangan lagi untuk aman'; cls='text-[var(--yellow)]'; }
+        else { val=winsNeeded+'W'; lbl='Kemenangan lagi untuk aman'; cls='text-red-400'; }
+      }
+    } else {
+      const gap6=rank6pts-t.pts;
+      if(gap6<0){ val='✓'; lbl='Lolos Playoff'; cls='text-[var(--green)]'; }
+      else {
+        const winsNeeded=Math.ceil((gap6+1)/2); 
+        if(maxPossible<rank6pts){ val='✗'; lbl='Tersingkir Secara Matematis'; cls='text-red-500'; }
+        else if(winsNeeded>rem){ val='✗'; lbl='Tidak bisa lolos'; cls='text-red-500'; }
+        else { val=winsNeeded+'W'; lbl='Kemenangan untuk masuk playoff'; cls='text-yellow-500'; }
+      }
+    }
+
+    return `<div class="bg-[var(--s1)] border border-[var(--bd)] rounded-xl p-4.5 shadow-lg relative overflow-hidden flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-6 h-6 rounded-full flex items-center justify-center font-condensed font-bold text-[9px]" style="background:${t.bg};color:${t.color}">${t.abbr}</div>
+          <span class="font-condensed font-bold text-sm text-[var(--tx)]">${t.name}</span>
+          <span class="ml-auto font-condensed font-semibold text-[10px] text-[var(--muted)]">RANK ${rank}</span>
+        </div>
+        <div class="font-condensed font-black text-3xl leading-none mb-1.5 ${cls}">${val}</div>
+        <div class="text-[11px] text-[var(--muted)] leading-relaxed">${lbl}</div>
+      </div>
+      <div class="mt-4 pt-2.5 border-t border-[var(--bd)] font-condensed text-[11px] text-[var(--muted)] flex justify-between">
+        <span>PTS Saat Ini: <b>${t.pts}</b></span>
+        <span>${rem} Match Tersisa</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// SYSTEM POPUP CONTROLLER
+// ═══════════════════════════════════════════
+function openReset(){ 
+  document.getElementById('resetOverlay').classList.remove('opacity-0', 'pointer-events-none'); 
+}
+
+function closeReset(){ 
+  document.getElementById('resetOverlay').classList.add('opacity-0', 'pointer-events-none'); 
+}
+
+document.getElementById('resetOverlay').addEventListener('click', function(e){
+  if(e.target===this) closeReset();
+});
+
+// ═══════════════════════════════════════════
+// FLOATING ACTION SCROLL TO TOP
+// ═══════════════════════════════════════════
+window.addEventListener('scroll', ()=>{
+  const btn = document.getElementById('stbtn');
+  if(window.scrollY>250) {
+    btn.classList.remove('scale-0', 'opacity-0');
+    btn.classList.add('scale-100', 'opacity-100');
+  } else {
+    btn.classList.remove('scale-100', 'opacity-100');
+    btn.classList.add('scale-0', 'opacity-0');
+  }
+});
+
+// ═══════════════════════════════════════════
+// RUN INITIALIZER ON STARTUP
+// ═══════════════════════════════════════════
+function showAdminSuccessAnim() {
+  const overlay = document.getElementById('adminSuccessOverlay');
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = '';
+
+  // Badge tengah
+  const badge = document.createElement('div');
+  badge.className = 'admin-badge-anim';
+  badge.innerHTML = '⚡ Mode Admin Aktif';
+  overlay.appendChild(badge);
+
+  // Particle burst
+  const colors = ['#D92B2B','#FF6B6B','#FFD600','#1A9E5A','#1558A0','#FF8F00'];
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2;
+  for (let i = 0; i < 36; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = (i / 36) * 360;
+    const dist = 80 + Math.random() * 160;
+    const rad = angle * Math.PI / 180;
+    const tx = Math.cos(rad) * dist;
+    const ty = Math.sin(rad) * dist;
+    const size = 6 + Math.random() * 10;
+    p.style.cssText = `
+      left:${cx}px; top:${cy}px;
+      width:${size}px; height:${size}px;
+      background:${colors[i % colors.length]};
+      --tx:${tx}px; --ty:${ty}px;
+      border-radius:${Math.random()>0.5?'50%':'3px'};
+      animation-duration:${0.6 + Math.random()*0.5}s;
+      animation-delay:${Math.random()*0.12}s;
+    `;
+    overlay.appendChild(p);
+  }
+
+  setTimeout(() => {
+    overlay.classList.add('hidden');
+    overlay.innerHTML = '';
+  }, 2800);
+}
+
+buildMatchData();
+load();
+updateRoleUI();
+initH2H();
+initHistoryFilter();
+renderAll();
+</script>
+
+<script>
+(function(){
+const oldRender = window.renderStandings;
+window.renderStandings = function(){
+ if(oldRender) oldRender();
+ try{
+   const st = computeStandings();
+   const t = st[0];
+   const el = document.getElementById('heroTop1Content');
+   if(el && t){
+      el.innerHTML = `<b>${t.name}</b><br>
+      Match Point: ${t.pts} | Match W-L: ${t.mw}-${t.ml}<br>
+      Game W-L: ${t.gw}-${t.gl} | NGW: ${t.ngw}`;
+   }
+ }catch(e){}
+}
+})();
+</script>
+
+
+<script>
+// V2 Features
+(function(){
+const btn=document.createElement('button');
+btn.className='dark-toggle';
+btn.innerHTML='🌙';
+btn.onclick=()=>{
+ document.body.classList.toggle('dark-mode');
+ localStorage.setItem('darkMode',document.body.classList.contains('dark-mode'));
+};
+window.addEventListener('load',()=>{
+ if(localStorage.getItem('darkMode')==='true'){
+   document.body.classList.add('dark-mode');
+ }
+});
+
+window.exportStandingsPNG=function(){
+ alert('V2: siap integrasi html2canvas');
+};
+
+window.getMovementIcon=function(curr,last){
+ if(curr<last) return '🔺';
+ if(curr>last) return '🔻';
+ return '➖';
+};
+
+document.body.appendChild(btn);
+})();
+</script>
+
+</body>
+</html>
